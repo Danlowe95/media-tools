@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spoiler Thumbnail Manager</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #7f8c8d;
+        }
+
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .drop-zone {
+            border: 3px dashed #bdc3c7;
+            border-radius: 8px;
+            padding: 60px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .drop-zone:hover {
+            border-color: #3498db;
+            background: #e8f4f8;
+        }
+
+        .drop-zone.dragover {
+            border-color: #2ecc71;
+            background: #e8f8f5;
+        }
+
+        .drop-zone-text {
+            font-size: 18px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone-subtext {
+            font-size: 14px;
+            color: #95a5a6;
+        }
+
+        .selected-directory {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s ease;
+        }
+
+        .button:hover {
+            background: #2980b9;
+        }
+
+        .button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .button-secondary {
+            background: #95a5a6;
+        }
+
+        .button-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .button-danger {
+            background: #e74c3c;
+        }
+
+        .button-danger:hover {
+            background: #c0392b;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .progress {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #ecf0f1;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #2ecc71;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .results {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+
+        .success {
+            color: #27ae60;
+        }
+
+        .error {
+            color: #e74c3c;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .preview-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .preview-item {
+            padding: 5px 0;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .preview-item:last-child {
+            border-bottom: none;
+        }
+
+        .checkbox-wrapper {
+            margin: 20px 0;
+        }
+
+        .checkbox-wrapper label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .checkbox-wrapper input[type="checkbox"] {
+            margin-right: 10px;
+        }
+
+        #customImageName {
+            margin-left: 10px;
+            color: #3498db;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Spoiler Thumbnail Manager</h1>
+            <p class="subtitle">Protect yourself from episode spoilers</p>
+        </header>
+
+        <div class="card">
+            <div style="text-align: center; padding: 40px;">
+                <button class="button" id="browseButton" style="font-size: 18px; padding: 15px 30px;">
+                    Browse for Folder
+                </button>
+                <div style="color: #7f8c8d; margin-top: 15px;">
+                    Select the folder containing your video files
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin: 20px 0; display: none;" id="manualEntry">
+                <div style="color: #7f8c8d; margin-bottom: 10px;">— OR enter path manually —</div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="text" id="pathInput" placeholder="Enter full path to directory (e.g., /Users/admin/Downloads/Season 1)" style="flex: 1; padding: 10px; border: 1px solid #bdc3c7; border-radius: 5px; font-size: 14px;">
+                    <button class="button button-secondary" id="pathButton" style="padding: 10px 20px;">Load</button>
+                </div>
+            </div>
+
+            <div class="selected-directory" id="selectedDirectory">
+                <strong>Selected:</strong> <span id="directoryPath"></span>
+                <div id="videoCount"></div>
+            </div>
+
+            <div class="checkbox-wrapper">
+                <label>
+                    <input type="checkbox" id="dryRunCheckbox" checked>
+                    Preview mode (dry run - no files will be modified)
+                </label>
+            </div>
+
+            <div class="actions">
+                <button class="button" id="applyButton" disabled>Apply Spoiler Thumbnails</button>
+                <div class="file-input-wrapper">
+                    <button class="button button-secondary">Use Custom Image</button>
+                    <input type="file" id="customImageInput" accept="image/*">
+                </div>
+                <button class="button button-danger" id="undoButton" style="display: none;">Undo Last Operation</button>
+            </div>
+            <span id="customImageName"></span>
+
+            <div class="progress" id="progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p id="progressText">Processing...</p>
+            </div>
+
+            <div class="results" id="results"></div>
+
+            <div class="preview-list" id="previewList" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        console.log('=== PAGE LOADED ===');
+        console.log('JavaScript is running');
+        
+        let selectedDirectory = '';
+        let customImagePath = null;
+
+        // Get DOM elements
+        const applyButton = document.getElementById('applyButton');
+        const undoButton = document.getElementById('undoButton');
+        const customImageInput = document.getElementById('customImageInput');
+        const dryRunCheckbox = document.getElementById('dryRunCheckbox');
+        const pathInput = document.getElementById('pathInput');
+        const pathButton = document.getElementById('pathButton');
+        const browseButton = document.getElementById('browseButton');
+        
+        // Debug: Check if elements exist
+        console.log('Apply button found:', !!applyButton);
+        console.log('Browse button found:', !!browseButton);
+        console.log('Dry run checkbox found:', !!dryRunCheckbox);
+        
+        if (!applyButton) {
+            console.error('Apply button not found!');
+        }
+
+        // Browse button handler with debounce
+        let browseInProgress = false;
+        browseButton.addEventListener('click', async () => {
+            console.log('=== BROWSE BUTTON CLICKED ===');
+            
+            if (browseInProgress) {
+                console.log('Browse already in progress, ignoring click');
+                return;
+            }
+            
+            browseInProgress = true;
+            browseButton.disabled = true;
+            browseButton.textContent = 'Opening folder picker...';
+            
+            try {
+                console.log('Making request to /browse_directory');
+                const response = await fetch('/browse_directory', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+                
+                console.log('Browse response status:', response.status);
+                const data = await response.json();
+                console.log('Browse response data:', data);
+                
+                if (response.ok) {
+                    selectedDirectory = data.directory;
+                    console.log('Directory selected:', selectedDirectory);
+                    
+                    document.getElementById('selectedDirectory').style.display = 'block';
+                    document.getElementById('directoryPath').textContent = data.directory;
+                    document.getElementById('videoCount').textContent = `Found ${data.video_count} video file(s)`;
+                    applyButton.disabled = false;
+                    console.log('Apply button enabled, video count:', data.video_count);
+                    
+                    // Show preview
+                    if (data.videos.length > 0) {
+                        showPreview(data.videos);
+                    }
+                    
+                    // Show manual entry option
+                    document.getElementById('manualEntry').style.display = 'block';
+                } else {
+                    console.error('Browse error:', data);
+                    if (data.error && data.error !== 'No directory selected') {
+                        alert('Error: ' + data.error);
+                    }
+                }
+            } catch (error) {
+                console.error('Browse fetch error:', error);
+                alert('Error opening folder picker: ' + error.message);
+            } finally {
+                browseInProgress = false;
+                browseButton.disabled = false;
+                browseButton.textContent = 'Browse for Folder';
+                console.log('Browse button reset');
+            }
+        });
+        
+        // Removed drop zone handlers since we simplified the UI
+        
+        // Path input handlers
+        pathButton.addEventListener('click', () => {
+            const path = pathInput.value.trim();
+            if (path) {
+                handleDirectorySelection(path);
+            }
+        });
+        
+        pathInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const path = pathInput.value.trim();
+                if (path) {
+                    handleDirectorySelection(path);
+                }
+            }
+        });
+        
+        // Browse button handler
+        browseButton.addEventListener('click', async () => {
+            browseButton.disabled = true;
+            browseButton.textContent = 'Opening folder picker...';
+            
+            try {
+                const response = await fetch('/browse_directory', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        title: 'Select Video Directory',
+                        initial_dir: null  // Let it use the system default
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update the UI with the selected directory
+                    selectedDirectory = data.directory;
+                    document.getElementById('selectedDirectory').style.display = 'block';
+                    document.getElementById('directoryPath').textContent = data.directory;
+                    document.getElementById('videoCount').textContent = `Found ${data.video_count} video file(s)`;
+                    applyButton.disabled = false;
+                    
+                    // Show preview
+                    if (data.videos.length > 0) {
+                        showPreview(data.videos);
+                    }
+                    
+                    // Also update the path input field for reference
+                    pathInput.value = data.directory;
+                } else {
+                    if (!data.error.includes('cancelled')) {
+                        alert('Error: ' + data.error);
+                    }
+                }
+            } catch (error) {
+                alert('Error opening folder picker: ' + error.message);
+            } finally {
+                browseButton.disabled = false;
+                browseButton.textContent = 'Browse for Folder';
+            }
+        });
+        
+        // Removed old drag & drop and file input handlers
+
+        // Custom image handler
+        customImageInput.addEventListener('change', async (e) => {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                const formData = new FormData();
+                formData.append('image', file);
+                
+                try {
+                    const response = await fetch('/upload_image', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    if (response.ok) {
+                        customImagePath = data.path;
+                        document.getElementById('customImageName').textContent = file.name;
+                    } else {
+                        alert('Error uploading image: ' + data.error);
+                    }
+                } catch (error) {
+                    alert('Error uploading image: ' + error.message);
+                }
+            }
+        });
+
+        // Apply button handler
+        applyButton.addEventListener('click', async () => {
+            console.log('=== APPLY BUTTON CLICKED ===');
+            console.log('Button disabled?', applyButton.disabled);
+            console.log('Selected directory:', selectedDirectory);
+            
+            if (applyButton.disabled) {
+                console.log('Button is disabled, not proceeding');
+                alert('Please select a directory first');
+                return;
+            }
+            
+            if (!selectedDirectory) {
+                console.log('No directory selected');
+                alert('Please select a directory first');
+                return;
+            }
+            
+            const isDryRun = dryRunCheckbox.checked;
+            console.log('Dry run mode:', isDryRun);
+            await applyThumbnails(isDryRun);
+        });
+
+        // Undo button handler
+        undoButton.addEventListener('click', async () => {
+            console.log('=== UNDO BUTTON CLICKED ===');
+            try {
+                console.log('Making request to /undo_thumbnails');
+                const response = await fetch('/undo_thumbnails', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+                
+                console.log('Undo response status:', response.status);
+                const data = await response.json();
+                console.log('Undo response data:', data);
+                
+                if (response.ok) {
+                    showResults(`Removed ${data.removed} thumbnail(s)`, 'success');
+                    undoButton.style.display = 'none';
+                    console.log('Undo successful, button hidden');
+                } else {
+                    showResults('Undo failed: ' + (data.error || 'Unknown error'), 'error');
+                    console.error('Undo failed:', data);
+                }
+            } catch (error) {
+                console.error('Undo fetch error:', error);
+                showResults('Error: ' + error.message, 'error');
+            }
+        });
+
+        async function handleDirectorySelection(path) {
+            if (!path) return;
+            
+            selectedDirectory = path;
+            
+            try {
+                const response = await fetch('/scan_directory', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({directory: path})
+                });
+                
+                const data = await response.json();
+                if (response.ok) {
+                    document.getElementById('selectedDirectory').style.display = 'block';
+                    document.getElementById('directoryPath').textContent = path;
+                    document.getElementById('videoCount').textContent = `Found ${data.video_count} video file(s)`;
+                    applyButton.disabled = false;
+                    
+                    // Show preview
+                    if (data.videos.length > 0) {
+                        showPreview(data.videos);
+                    }
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error scanning directory: ' + error.message);
+            }
+        }
+
+        function showPreview(videos) {
+            const previewList = document.getElementById('previewList');
+            previewList.style.display = 'block';
+            previewList.innerHTML = '<strong>Preview of video files found:</strong><br>' +
+                videos.map(v => `<div class="preview-item">${v.relative}</div>`).join('');
+        }
+
+        async function applyThumbnails(isDryRun) {
+            console.log('Starting applyThumbnails with isDryRun:', isDryRun);
+            console.log('Selected directory:', selectedDirectory);
+            console.log('Custom image path:', customImagePath);
+            
+            const progress = document.getElementById('progress');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            
+            progress.style.display = 'block';
+            progressFill.style.width = '0%';
+            progressText.textContent = isDryRun ? 'Previewing...' : 'Processing...';
+            
+            const requestData = {
+                directory: selectedDirectory,
+                custom_image: customImagePath,
+                dry_run: isDryRun
+            };
+            
+            console.log('Request data:', requestData);
+            
+            try {
+                console.log('Making fetch request to /apply_thumbnails');
+                const response = await fetch('/apply_thumbnails', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(requestData)
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                progressFill.style.width = '100%';
+                
+                if (response.ok) {
+                    const message = isDryRun 
+                        ? `Preview: Would create ${data.processed} thumbnail(s)`
+                        : `Successfully created ${data.processed} thumbnail(s)`;
+                    console.log('Success message:', message);
+                    showResults(message, 'success');
+                    
+                    if (!isDryRun && data.processed > 0) {
+                        undoButton.style.display = 'inline-block';
+                    }
+                    
+                    if (data.errors > 0) {
+                        showResults(`\nErrors: ${data.errors}`, 'error', true);
+                        console.log('Error details:', data.details?.errors);
+                    }
+                } else {
+                    console.error('Server error:', data);
+                    showResults('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showResults('Network Error: ' + error.message, 'error');
+            } finally {
+                setTimeout(() => {
+                    progress.style.display = 'none';
+                }, 1000);
+            }
+        }
+
+        function showResults(message, type, append = false) {
+            const results = document.getElementById('results');
+            results.style.display = 'block';
+            
+            if (!append) {
+                results.innerHTML = '';
+            }
+            
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = message;
+            results.appendChild(div);
+        }
+    </script>
+</body>
+</html>
